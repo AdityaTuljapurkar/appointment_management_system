@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'clients',
     'corsheaders',
     'employees',
+    'notifications',
 ]
 
 MIDDLEWARE = [
