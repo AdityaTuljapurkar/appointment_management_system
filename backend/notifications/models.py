@@ -30,9 +30,7 @@ class Notification(models.Model):
     recipient_email = models.EmailField(blank=True)
     recipient_phone = models.CharField(max_length=17, blank=True)
 
-    # Content
-    subject = models.CharField(max_length=255)
-    message = models.TextField()
+
 
     # Email result
     email_status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
