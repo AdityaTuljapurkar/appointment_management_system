@@ -19,6 +19,10 @@ export const API_URLS = {
     REFRESH: `${BASE_URL}/v1/employee/token/refresh/`,
     CREATE: `${BASE_URL}/v1/employee/create/`,
   },
+
+  NOTIFICATIONS: {
+    CREATE: `${BASE_URL}/v1/notifications/create_request/`,
+  },
 };
 
 export default API_URLS;

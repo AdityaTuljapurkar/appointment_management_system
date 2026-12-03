@@ -19,19 +19,19 @@ def genrate_body(appointment_ID, Date, client_name):
         f"Appointment Management Team"
     )
 
-def send_email_reminder(data:dict): 
-    body = genrate_body(data.appointment_ID,data.Date,data.name)
+def send_email_reminder(data: dict):
+    body = genrate_body(data.get('appointment_ID'), data.get('Date'), data.get('name'))
     subject = "This is Email reminder for your appointment"
-    to_email = data.email 
-    try : 
+    to_email = data.get('email')
+    try:
         response = send_mail(
-            subject=subject,                      
-            message=body,                       
-            from_email=settings.DEFAULT_FROM_EMAIL,  
-            recipient_list=[to_email],            
-            fail_silently=False,                 
+            subject=subject,
+            message=body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[to_email],
+            fail_silently=False,
         )
-    except Exception as e : 
-        response = e 
+    except Exception as e:
+        response = e
 
     return response

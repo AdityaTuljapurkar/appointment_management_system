@@ -6,6 +6,24 @@ export default function Layout({ children }) {
   const location = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
+  let employee;
+  try {
+    employee = JSON.parse(localStorage.getItem('employee') || 'null');
+  } catch {
+    employee = null;
+  }
+  const isLoggedIn = Boolean(localStorage.getItem('accessToken') && employee);
+  const isAdmin = employee?.role === 'Admin';
+
+  const initials = employee?.employee_name
+    ? employee.employee_name
+        .split(' ')
+        .map((n) => n[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase()
+    : 'GU';
+
   const navigation = [
     {
       name: 'Dashboard',
@@ -52,15 +70,19 @@ export default function Layout({ children }) {
         </svg>
       ),
     },
-    {
-      name: 'Account / Login',
-      path: '/login',
-      icon: (
-        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
-        </svg>
-      ),
-    },
+    ...(isAdmin
+      ? [
+          {
+            name: 'Register Employee',
+            path: '/register',
+            icon: (
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 11c0 1.657-1.343 3-3 3s-3-1.343-3-3 1.343-3 3-3 3 1.343 3 3zm0 0v1m0-1h8m-4-4v8m-9 4h10a2 2 0 002-2v-1a4 4 0 00-4-4H7a4 4 0 00-4 4v1a2 2 0 002 2z" />
+              </svg>
+            ),
+          },
+        ]
+      : []),
   ];
 
   const isActive = (path) => {
@@ -81,14 +103,6 @@ export default function Layout({ children }) {
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <Link to="/login">
-            <button
-              type="button"
-              className="px-2.5 py-1 text-xs font-semibold rounded-md bg-accent hover:bg-accent-hover text-accent-foreground transition-colors cursor-pointer shadow-xs inline-flex items-center gap-1"
-            >
-              Login
-            </button>
-          </Link>
           <ThemeToggle />
           <button
             type="button"
@@ -144,7 +158,6 @@ export default function Layout({ children }) {
                       : 'text-[#E1D8C5] hover:text-[#FFFEF9] hover:bg-[#1f5742] dark:text-muted dark:hover:text-foreground dark:hover:bg-surface-secondary'
                   }`}
                 >
-                  {/* Dark mode active gold indicator */}
                   {active && (
                     <span className="hidden dark:block absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r-md bg-accent" />
                   )}
@@ -158,12 +171,38 @@ export default function Layout({ children }) {
           </nav>
         </div>
 
-        {/* Sidebar Footer info */}
-        <div className="p-4 border-t border-[#12382a] dark:border-border text-xs text-[#A6BFB4] dark:text-muted">
-          <div className="font-medium text-[#FFFEF9] dark:text-foreground">
-            Appointment Prototype
+        {/* Bottom of Navbar: Login / Logout + Version Info */}
+        <div className="p-3 border-t border-[#12382a] dark:border-border space-y-3">
+          {isLoggedIn ? (
+            <Link
+              to="/logout"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-3 px-3.5 py-2.5 rounded-md text-sm font-medium text-[#FCA5A5] hover:text-[#FEE2E2] hover:bg-[#1f5742] dark:text-[#F87171] dark:hover:bg-surface-secondary transition-colors"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+              </svg>
+              <span>Logout</span>
+            </Link>
+          ) : (
+            <Link
+              to="/login"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-3 px-3.5 py-2.5 rounded-md text-sm font-medium bg-accent text-accent-foreground hover:bg-accent-hover transition-colors shadow-xs"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+              </svg>
+              <span>Login</span>
+            </Link>
+          )}
+
+          <div className="px-2 text-xs text-[#A6BFB4] dark:text-muted">
+            <div className="font-medium text-[#FFFEF9] dark:text-foreground">
+              Appointment Prototype
+            </div>
+            <div className="mt-0.5">v1.0 • IST Timezone</div>
           </div>
-          <div className="mt-0.5">v1.0 • IST Timezone</div>
         </div>
       </aside>
 
@@ -181,42 +220,30 @@ export default function Layout({ children }) {
         <header className="hidden md:flex h-16 items-center justify-between px-8 bg-surface border-b border-border sticky top-0 z-20">
           <div>
             <h1 className="text-base font-bold text-foreground tracking-tight">
-              {navigation.find((n) => isActive(n.path))?.name || 'Dashboard'}
+              {navigation.find((n) => isActive(n.path))?.name ||
+                (isActive('/login') ? 'Login' : 'Dashboard')}
             </h1>
           </div>
 
           <div className="flex items-center gap-3">
-            <Link to="/login">
-              <button
-                type="button"
-                className="px-3.5 py-1.5 text-xs font-semibold rounded-md bg-accent hover:bg-accent-hover text-accent-foreground transition-colors cursor-pointer shadow-xs inline-flex items-center gap-1.5"
-              >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
-                </svg>
-                Login
-              </button>
-            </Link>
-
             <ThemeToggle />
 
-            {/* User Avatar */}
-            <div className="flex items-center gap-2.5 pl-3 border-l border-divider">
-              <div className="w-8 h-8 rounded-full bg-accent/20 dark:bg-accent text-primary dark:text-accent-foreground font-semibold flex items-center justify-center text-xs border border-border">
-                AD
+            {isLoggedIn && (
+              <div className="flex items-center gap-2.5 pl-3 border-l border-divider">
+                <div className="w-8 h-8 rounded-full bg-accent/20 dark:bg-accent text-primary dark:text-accent-foreground font-semibold flex items-center justify-center text-xs border border-border">
+                  {initials}
+                </div>
+                <div className="text-xs">
+                  <div className="font-semibold text-foreground">{employee.employee_name}</div>
+                  <div className="text-muted text-[11px]">{employee.role}</div>
+                </div>
               </div>
-              <div className="text-xs">
-                <div className="font-semibold text-foreground">Aditya T.</div>
-                <div className="text-muted text-[11px]">Administrator</div>
-              </div>
-            </div>
+            )}
           </div>
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          {children}
-        </main>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
       </div>
     </div>
   );

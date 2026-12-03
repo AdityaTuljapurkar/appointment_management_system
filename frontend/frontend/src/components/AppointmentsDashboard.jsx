@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { formatToIST } from '../utils/dateUtils';
 import { API_URLS } from '../apiUrls';
@@ -22,6 +22,41 @@ export default function AppointmentsDashboard() {
 
   // Dropdown visibility state
   const [statusDropdown, setStatusDropdown] = useState(false);
+
+  const navigate = useNavigate();
+
+  // Notification states
+  const [sendingId, setSendingId] = useState(null);
+  const [notifyFeedback, setNotifyFeedback] = useState(null);
+
+  const handleSendNotification = async (appointmentId) => {
+    setSendingId(appointmentId);
+    setNotifyFeedback(null);
+    try {
+      const response = await axios.post(
+        API_URLS.NOTIFICATIONS.CREATE,
+        { appointment_id: appointmentId },
+        { headers: { Authorization: `Bearer ${localStorage.getItem('accessToken')}` } }
+      );
+
+      const emailStatus = response.data?.data?.email_status;
+      setNotifyFeedback({
+        type: emailStatus === 'sent' ? 'success' : 'warning',
+        text: response.data.message || 'Notification processed.',
+      });
+    } catch (err) {
+      if (err.response?.status === 401) {
+        navigate('/logout');
+        return;
+      }
+      setNotifyFeedback({
+        type: 'error',
+        text: err.response?.data?.error || 'Failed to send notification.',
+      });
+    } finally {
+      setSendingId(null);
+    }
+  };
 
   // Dropdown toggle function
   const toggleDropdown = (setter, currentState) => {
@@ -300,6 +335,29 @@ export default function AppointmentsDashboard() {
         </div>
       )}
 
+      {/* Notification Feedback Banner */}
+      {notifyFeedback && (
+        <div
+          className={`p-3.5 rounded-md border text-sm flex items-center justify-between ${
+            notifyFeedback.type === 'success'
+              ? 'border-[#bbf7d0] bg-[#dcfce7] text-[#15803d] dark:border-[#25503c] dark:bg-[#1b3528] dark:text-[#4ade80]'
+              : notifyFeedback.type === 'warning'
+              ? 'border-[#fde68a] bg-[#fef3c7] text-[#b45309] dark:border-[#574125] dark:bg-[#3b2e1e] dark:text-[#fbbf24]'
+              : 'border-[#fca5a5] bg-[#fee2e2] text-[#991b1b] dark:border-[#5a272d] dark:bg-[#3b2023] dark:text-[#f87171]'
+          }`}
+        >
+          <span>{notifyFeedback.text}</span>
+          <button
+            type="button"
+            onClick={() => setNotifyFeedback(null)}
+            className="ml-4 font-bold cursor-pointer"
+            aria-label="Dismiss notification message"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {/* Loading, Error & Data Table */}
       {loading ? (
         <div className="p-12 text-center text-muted bg-surface border border-border rounded-lg text-sm">
@@ -347,18 +405,21 @@ export default function AppointmentsDashboard() {
                 <th className="py-3 px-4 font-semibold text-xs tracking-wider uppercase whitespace-nowrap">
                   Created At (IST)
                 </th>
+                <th className="py-3 px-4 font-semibold text-xs tracking-wider uppercase whitespace-nowrap">
+                  Actions
+                </th>
               </tr>
             </thead>
             <tbody>
               {appointments.length === 0 ? (
                 <tr>
-                  <td colSpan="11" className="py-12 px-4 text-center text-muted text-sm">
+                  <td colSpan="12" className="py-12 px-4 text-center text-muted text-sm">
                     No appointments found in the database.
                   </td>
                 </tr>
               ) : filteredAppointments.length === 0 ? (
                 <tr>
-                  <td colSpan="11" className="py-12 px-4 text-center text-muted text-sm">
+                  <td colSpan="12" className="py-12 px-4 text-center text-muted text-sm">
                     No appointments match your search or filter criteria.
                   </td>
                 </tr>
@@ -394,6 +455,21 @@ export default function AppointmentsDashboard() {
                     <td className="py-3.5 px-4 text-foreground">{app.assigned_to || '-'}</td>
                     <td className="py-3.5 px-4 text-muted whitespace-nowrap">
                       {app.created_at ? formatToIST(app.created_at) : '-'}
+                    </td>
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <button
+                        type="button"
+                        disabled={!app.client_id || sendingId === app.appointment_id}
+                        onClick={() => handleSendNotification(app.appointment_id)}
+                        title={
+                          !app.client_id
+                            ? 'No client linked to this appointment'
+                            : 'Send email notification'
+                        }
+                        className="px-3 py-1.5 text-xs font-semibold rounded-md bg-accent hover:bg-accent-hover text-accent-foreground transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+                      >
+                        {sendingId === app.appointment_id ? 'Sending...' : 'Send Notification'}
+                      </button>
                     </td>
                   </tr>
                 ))

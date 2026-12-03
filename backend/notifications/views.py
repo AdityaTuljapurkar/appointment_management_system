@@ -13,6 +13,8 @@ from rest_framework.permissions import (
     IsAdminUser,
     IsAuthenticatedOrReadOnly
 )
+from django.utils import timezone
+from .services import send_email_reminder
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def process_notification(request):
@@ -33,18 +35,53 @@ def process_notification(request):
     email_status= "initalized"
     created_at =appoint_obj.created_at 
     sent_at = None 
-    try : 
-        notification = Notification.objects.create(
-            appointment=appoint_obj,
-            recipient_email=client.email ,
-            recipient_phone=client.cutomer_phoneNumber,
-            sent_at=None,
-        )
-        return Response(
-            {'message':'Notification request has been created'},status=status.HTTP_201_CREATED
-        )
-    except Exception as e : 
-        print(f"[DB:notifications] error while saving Data {e}")
-        return Response({"error":"unable to process request try again later"},status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+    try :
+        try : 
+            notification = Notification.objects.create(
+                appointment=appoint_obj,
+                recipient_email=client.email ,
+                recipient_phone=client.cutomer_phoneNumber,
+                sent_at=None,
+            )
+            # return Response(
+            #     {'message':'Notification request has been created'},status=status.HTTP_201_CREATED
+            # )
+        except Exception as e : 
+            print(f"[DB:notifications] error while saving Data {e}")
+            return Response({"error":"unable to process request try again later"},status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        try : 
+            email_data = {
+    'appointment_ID': appoint_obj.appointment_id,
+    'Date': appointment_date,
+    'name': client_name,
+    'email': client_email,
+}
+            email_response = send_email_reminder(email_data)
+            if email_response == 1:
+                return Response(
+                    {"message": "Notification sent.", "data": NotificationSerializer(notification).data},
+                    status=status.HTTP_201_CREATED,
+                )
+            else:
+                print(f"[send_email_reminder]:{email_response}")
+                return Response(
+                    {"error": "Unable to send notification.", "data": NotificationSerializer(notification).data},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
 
-    
+        except Exception as e : 
+            print([f"[send_email_reminder]:{e}"])
+            notification.email_status = 'pending'
+            notification.email_error = str(e)
+            notification.save(update_fields=['email_status', 'email_error'])
+            return Response(
+                {"error": "Failed to send email."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+    except Exception as e : 
+        print(f"[process_notification]:{e}")
+        return Response(
+            {"error": "Internal server error."},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+        
